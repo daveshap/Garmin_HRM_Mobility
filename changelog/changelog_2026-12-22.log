@@ -1,0 +1,92 @@
+========================================================================================================
+GARMIN HRM MOBILITY — ENGINEERING & VALIDATION LOG (2026-12-22)
+========================================================================================================
+
+1. ARCHITECTURE, 6-AXIS IMU + HRM 600 NEURO-MECHANICAL ENGINE & NATIVE FLEXIBILITY/YOGA FIT LOGGING
+--------------------------------------------------------------------------------------------------------
+- Project Goal:
+  - Build a dedicated Forerunner 965 (`fr965`, `454x454` AMOLED) + Garmin HRM 600 rep-agnostic mobility,
+    flexibility, yoga, and calisthenics instrument (`Mobility HRM`, unique UUID
+    `a3d94e71b6824c509f1e84c27350d9b6`) replacing generic Cardio with objective 3D range-of-motion,
+    spatial dwell entropy, multi-planar rotational balance, articular fluidity, end-range tremor,
+    hands-free hold timing, and autonomic stretch-release telemetry.
+
+- Proven Engineering Invariants Carried Forward (Zero Duplicated Bugs):
+  1. **Zero-Hijack Native HRM 600 Verification + Onboard Wrist OHR Isolation (`HrmManager.mc`,
+     `MobilitySession.mc`):**
+     - Zero `BluetoothLowEnergy.pairDevice()` or raw `Ant.GenericChannel` (120) calls.
+     - Zero `Sensor.getRegisteredSensors()` gating bugs for native-menu paired straps (`3.5s` max BLE
+       scan ceiling, `<1s` immediate stop on first packet, `15s` connected rest, automatic ANT+ release
+       once locked over BLE).
+     - Calls `Sensor.disableSensorType(Sensor.SENSOR_ONBOARD_HEARTRATE)` when HRM 600 locks (with `3.5s`
+       proof-window safety watchdog) so wrist tendon occlusion during hangs/planks/grips never pollutes
+       heart rate or Garmin EPOC / Exercise Load.
+  2. **3-Layer Split-Beat ECG R-R DSP & Single-Detent Touch Navigation (`MobilityEngine.mc`,
+     `MobilityDelegate.mc`):**
+     - Includes Split-Beat Recombiner (`[440, 440] -> 880ms`), asymmetric `0.74x..1.42x` step filter with
+       4-beat mutually consistent re-anchoring, 3-beat median + `~2.5s` rolling display BPM, and Lobby
+       BLE `0x2A37` spike sanitizer (preventing `77 -> 136 BPM` chest-EMG double-trigger spikes).
+     - Includes gesture-locked trailing-`onSwipe` suppression across `DRAG_TYPE_STOP` + `68 px` threshold
+       + `450 ms` touch page-turn cooldown + tactile `feedbackTick()` detents across all 4 active pages
+       and 3 post-session summary pages.
+  3. **Zero GPS, Burn-In-Safe 48s Max-Awake Screen Hold & `15 Hz <-> 1 Hz <-> 0 Hz` Power Discipline:**
+     - `Positioning` permission omitted from `manifest.xml`.
+     - Managed `48s` continuous high-power `Attention.backlight(true)` hold (`3.0s` pulse inside `try/catch`)
+       + `5.0s` live `1 Hz` Low-Power AOD burn-in reset + automatic wrist-tilt 48s latch.
+     - Full `0 Hz` timer, radio, and sensor shutdown on `PHASE_SAVED` and `onStop()`, plus auto-save
+       (`>= 10s`) on direct watch-face hotkey exit.
+
+- New 6-Axis Kinematic + R-R Neuro-Mechanical Subsystems (`MobilityEngine.mc`, `MobilityView.mc`):
+  1. **Steel-Proof 6-Axis Complementary Attitude & 72-Zone Equal-Area Geodesic Sphere:**
+     - Fuses `25 Hz` 3-axis Gyroscope + 3-axis Accelerometer into body-frame gravity $\hat{g} \in S^2$
+       without magnetometer dependency (100% immune to indoor steel gym racks/machines).
+     - Maps $\hat{g}$ via Archimedes' cylindrical equal-area theorem (`6` $g_z$ bands x `12` azimuth sectors
+       = `72` exact $\pi/18$-steradian zones) rendered live via Lambert Azimuthal Equal-Area projection
+       with a `600 ms` controlled-dwell gate (`<= 95 deg/s`) blocking fast ballistic arm-swinging.
+  2. **Shannon Spatial Dwell Entropy (`0..100%`) & Orthonormal 3D Rotational Plane Isotropy (`0..100%`):**
+     - Decomposes angular velocity energy into mutually orthogonal **Elevation (`ELEV`)**, **Forearm Axial
+       Pronation/Supination (`TWIST`)**, and **World-Vertical Transverse (`TRANS`)** planes.
+  3. **Articular Fluidity (`0..100`), Postural Tremor (`2.5-12.5 Hz` `mG` RMS), & Hands-Free Stretch Release:**
+     - Auto-clocks stationary holds (`>= 2.5s`) with configurable wrist milestone pulses (`15/30/45/60/90s`)
+       and classifies neuro-mechanical state (`RELEASING`, `HOLDING`, `SOFTEN`) from intra-hold HR drop,
+       beat-to-beat `rMSSD` expansion, and postural tremor.
+  4. **Native Garmin Connect `.FIT` Profiles + 6 `FitContributor` Developer Fields:**
+     - Records under `Activity.SPORT_TRAINING` + `SUB_SPORT_FLEXIBILITY_TRAINING` (Mobility, Deep Stretch,
+       Calisthenics) or `SUB_SPORT_YOGA` (Yoga Flow) with 1-Hz `ROM Sphere %`, `Fluidity`, `Hold Tremor mG`,
+       and `HRV rMSSD ms` curves plus session `Mobility Entropy %` and `3D Plane Balance %`.
+
+- Verification, Unit Tests & Blind Visual Audit Progression:
+  1. **Antipodal $S^2$ Fixed-Point Singularity Caught & Fixed via FR965 Unit Test:**
+     - Simulator unit testing of 180-degree opposite postures (`+Z -> -Z` with stationary gyro) caught that
+       linear chord blending `(1 - alpha) * g + alpha * (-g)` passes collinearily through `(0, 0, 0)` and
+       normalizes back to `+Z`. Added `blendGravityGreatCircleSafe()` with an orthogonal tangent nudge when
+       `dot < -0.75` so 180-degree flips rotate smoothly around a great circle on $S^2$.
+  2. **Compiler Typechecker Hardening:**
+     - Split `onImuBatch()` into scalar primitive helpers, typed nested `Sensor.registerSensorDataListener`
+       option dictionaries explicitly `as Dictionary`, and pre-allocated reusable `mPie8` / `mWedge14`
+       `Array<[Numeric, Numeric]>` polygon buffers—eliminating both Compiler2 flow-typing `PolyType` blowup
+       and per-frame heap allocations at `15 Hz`.
+  3. **Static & Binary Audit (`node tools/check_mobility.js`):**
+     - **`PASS`** across all 9 Monkey C modules, `manifest.xml` (zero GPS, unique UUID), and `.mbc` 4-level
+       halo-free grayscale BMFont cache.
+  4. **FR965 Simulator Unit Tests (`monkey-tests.jungle`):**
+     - **`6/6 PASS`** (`failed=0, errors=0, 0 warnings`) covering 72-zone equal-area sphere mapping &
+       `600 ms` anti-flail dwell gate, Shannon spatial entropy, orthonormal 3-plane isotropy, fluidity vs.
+       cogwheel jerk, hold tremor RMS, hands-free hold milestone cues, split-beat-immune HRM 600 autonomic
+       stretch release, native-menu HRM pairing, onboard wrist OHR suppression, single-detent touch swipes,
+       and 48-second burn-in-safe screen hold.
+  5. **Blind Visual Verification Progression (9 FR965 Screens):**
+     - **Pass V1 (`2/9 PASS, 7/9 FAIL`):** Identified 30-degree straight-chord crescent gaps inside the
+       circular ROM radar rings, missing persistent timer + `"ISO"` jargon on Page 3, integer stair-stepping
+       + missing live HR/HRV numbers on Page 4 / Saved Page 2 charts, `"FLEXIBILITY FIT SAVED"` copy
+       friction on Saved Page 3, and full-nit colors on the dimmed Always-On Display.
+     - **Fixes Applied:** Subdivided all 72 radar wedges to `5-degree` arc vertices (`14`-vertex annular
+       sectors -> `< 0.10 px` sagitta, zero chord gaps), restored persistent workout timer across all 4
+       active headers and moved `BALANCE %` inside the 3D Planes card header, added live `HR ## BPM` /
+       `HRV ## MS` & min-max chart headers with 3-point sub-pixel polyline smoothing + rounded vertex joins,
+       unified saved recap copy (`MOBILITY · SAVED` / `GARMIN CONNECT · .FIT` / `PEAK HRV`), and added a
+       dedicated `~60%` luminance burn-in-safe AOD palette.
+     - **Pass V2 (`9/9 PASS`):** All 9 screens verified crisp, gap-free, balanced, and legible from a gym mat.
+  6. **Release `.prg` Binaries (`-r -O 2p -w`, `0` warnings):**
+     - Built and verified matching SHA-256 hashes at `bin\Garmin_HRM_Mobility.prg` and
+       `source\Garmin_HRM_Mobility.prg`.

@@ -1,0 +1,21 @@
+<strings>
+    <string id="AppName">Mobility HRM</string>
+
+    <string id="MenuResume">Resume</string>
+    <string id="MenuSave">Save Session</string>
+    <string id="MenuReconnect">Reconnect HRM</string>
+    <string id="MenuClearStrap">Forget Saved HRM</string>
+    <string id="MenuDiscard">Discard</string>
+    <string id="ConfirmDiscard">Discard mobility session?</string>
+
+    <string id="FitRomLabel">ROM Sphere</string>
+    <string id="FitRomUnits">%</string>
+    <string id="FitFluidLabel">Fluidity</string>
+    <string id="FitFluidUnits">pts</string>
+    <string id="FitTremorLabel">Hold Tremor</string>
+    <string id="FitTremorUnits">mG</string>
+    <string id="FitHrvLabel">HRV rMSSD</string>
+    <string id="FitHrvUnits">ms</string>
+    <string id="FitEntropyLabel">Mobility Entropy</string>
+    <string id="FitPlanesLabel">3D Plane Balance</string>
+</strings>
